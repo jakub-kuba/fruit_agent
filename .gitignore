@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment variables
+.env
+
+# Generated reports
+reports/
+
+# Private data
+data/
+
+# Roo
+.roo/
+
+# OS
+.DS_Store
+notes.txt
+old/
+.rooignore
