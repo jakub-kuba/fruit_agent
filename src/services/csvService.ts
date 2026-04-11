@@ -1,24 +1,44 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import axios from "axios";
 import { FruitPrice } from "../types.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// Matches your Explorer: /data/fruit.csv (going up from /dist/services/)
-const DATA_PATH = path.join(__dirname, "../../data/fruit.csv");
+
+const CSV_URL = "https://data.jakub-kuba.com/getCSV";
+const CACHE_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+// In-memory cache
+let cachedCSV: string | null = null;
+let cacheTimestamp: number | null = null;
 
 /**
- * Searches for the latest price for a given fruit in the CSV file.
- * Path: root/data/fruit.csv
+ * Fetches CSV from remote URL with 24h in-memory cache.
  */
-export function getLatestPrice(fruitName: string): FruitPrice | undefined {
-  try {
-    if (!fs.existsSync(DATA_PATH)) {
-      console.error("CSV file not found at:", DATA_PATH);
-      return undefined;
-    }
+async function getCSVData(): Promise<string> {
+  const now = Date.now();
 
-    const data = fs.readFileSync(DATA_PATH, "utf-8");
+  // Return cache if still valid
+  if (cachedCSV && cacheTimestamp && (now - cacheTimestamp) < CACHE_DURATION_MS) {
+    console.error("Using cached CSV data.");
+    return cachedCSV;
+  }
+
+  // Fetch fresh CSV from remote
+  console.error("Fetching fresh CSV from remote server...");
+  const response = await axios.get(CSV_URL, { responseType: "text" });
+  cachedCSV = response.data;
+  cacheTimestamp = now;
+  return cachedCSV as string;
+}
+
+/**
+ * Searches for the latest price for a given fruit.
+ */
+export async function getLatestPrice(fruitName: string): Promise<FruitPrice | undefined> {
+  try {
+    const data = await getCSVData();
     const lines = data.split("\n").filter(line => line.trim() !== "");
     if (lines.length < 2) return undefined;
 
@@ -47,25 +67,22 @@ export function getLatestPrice(fruitName: string): FruitPrice | undefined {
 
     return undefined;
   } catch (error) {
-    console.error("Error reading CSV database:", error);
+    console.error("Error fetching or parsing CSV:", error);
     return undefined;
   }
 }
 
 /**
  * Generates an analytical report based on the tabular CSV structure.
- * Structure: Date, Apple, Banana, Orange...
  */
-export function getAnalyticsReport(
-  targetFruits: string[], 
-  aggregation: "monthly" | "yearly", 
-  startYear?: number, 
+export async function getAnalyticsReport(
+  targetFruits: string[],
+  aggregation: "monthly" | "yearly",
+  startYear?: number,
   endYear?: number
-): string {
+): Promise<string> {
   try {
-    if (!fs.existsSync(DATA_PATH)) return "Error: Data file not found.";
-
-    const data = fs.readFileSync(DATA_PATH, "utf-8");
+    const data = await getCSVData();
     const lines = data.split("\n").filter(line => line.trim() !== "");
     if (lines.length < 2) return "Error: Not enough data in CSV.";
 
@@ -83,18 +100,15 @@ export function getAnalyticsReport(
 
     for (let i = 1; i < lines.length; i++) {
       const parts = lines[i].split(",");
-      const dateStr = parts[0]?.trim(); // Format YYYY-MM-DD
+      const dateStr = parts[0]?.trim();
       if (!dateStr) continue;
 
       const currentYear = parseInt(dateStr.substring(0, 4));
-      
-      // Date filtering (if parameters are provided)
+
       if (startYear && currentYear < startYear) continue;
       if (endYear && currentYear > endYear) continue;
 
-      // Grouping key: "YYYY-MM" for monthly, "YYYY" for yearly
       const bucket = aggregation === "monthly" ? dateStr.substring(0, 7) : dateStr.substring(0, 4);
-
       if (!storage[bucket]) storage[bucket] = {};
 
       fruitIndices.forEach(f => {

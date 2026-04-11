@@ -43,9 +43,8 @@ server.registerTool(
     }
   },
   async ({ fruit }) => {
-    // Casting to string to satisfy TS since inputSchema can be complex
     const fruitName = fruit as string;
-    const priceData = getLatestPrice(fruitName);
+    const priceData = await getLatestPrice(fruitName); // added await
 
     if (!priceData) {
       return {
@@ -55,9 +54,9 @@ server.registerTool(
     }
 
     return {
-      content: [{ 
-        type: "text", 
-        text: `The latest price for ${priceData.name} is ${priceData.price} PLN (Date: ${priceData.date}).` 
+      content: [{
+        type: "text",
+        text: `The latest price for ${priceData.name} is ${priceData.price} PLN (Date: ${priceData.date}).`
       }]
     };
   }
@@ -101,11 +100,10 @@ server.registerTool(
     }
   },
   async ({ fruits, aggregation, startYear, endYear }) => {
-    // 1. Generate the CSV content using our new service
-    const csvContent = getAnalyticsReport(
-      fruits as string[], 
-      aggregation as "monthly" | "yearly", 
-      startYear as number | undefined, 
+    const csvContent = await getAnalyticsReport( // added await
+      fruits as string[],
+      aggregation as "monthly" | "yearly",
+      startYear as number | undefined,
       endYear as number | undefined
     );
 
@@ -116,20 +114,19 @@ server.registerTool(
       };
     }
 
-    // 2. Save the generated CSV to a file
     try {
       const filePath = saveReport(csvContent);
       return {
-        content: [{ 
-          type: "text", 
-          text: `Analysis complete.\n\nReport Content:\n${csvContent}\n\nReport saved to: ${filePath}` 
+        content: [{
+          type: "text",
+          text: `Analysis complete.\n\nReport Content:\n${csvContent}\n\nReport saved to: ${filePath}`
         }]
       };
     } catch (error) {
       return {
-        content: [{ 
-          type: "text", 
-          text: `Analysis generated but failed to save file. Content:\n${csvContent}` 
+        content: [{
+          type: "text",
+          text: `Analysis generated but failed to save file. Content:\n${csvContent}`
         }],
         isError: true
       };
