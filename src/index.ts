@@ -134,6 +134,59 @@ server.registerTool(
   }
 );
 
+// Tool: Convert fruit price to target currency
+server.registerTool(
+  "convert_price",
+  {
+    description: "Converts a fruit price from PLN to a specified currency using live NBP exchange rates. Always use this tool when the user asks for a price in a currency other than PLN.",
+    inputSchema: {
+      fruit: z.string().describe("The name of the fruit (e.g., Apple, Banana)"),
+      targetCurrency: z.string().describe("Target currency code (e.g. JPY, EUR, USD)")
+    }
+  },
+  async ({ fruit, targetCurrency }) => {
+    const fruitName = fruit as string;
+    const currency = targetCurrency as string;
+
+    // 1. Get latest price in PLN
+    const priceData = await getLatestPrice(fruitName);
+    if (!priceData) {
+      return {
+        content: [{ type: "text", text: `No data found for fruit: "${fruitName}".` }],
+        isError: true
+      };
+    }
+
+    // 2. Get currency rates
+    try {
+      const rates = await getCurrencyRates();
+      const rate = rates.find(r => r.code.toLowerCase() === currency.toLowerCase());
+
+      if (!rate) {
+        return {
+          content: [{ type: "text", text: `Currency "${currency}" not found in NBP rates.` }],
+          isError: true
+        };
+      }
+
+      // 3. Calculate precise conversion
+      const convertedPrice = Math.round((priceData.price / rate.mid) * 100) / 100;
+
+      return {
+        content: [{
+          type: "text",
+          text: `The price of ${priceData.name} is ${priceData.price} PLN (Date: ${priceData.date}), which equals ${convertedPrice} ${currency.toUpperCase()}.`
+        }]
+      };
+    } catch (error) {
+      return {
+        content: [{ type: "text", text: "Error: Unable to fetch currency rates from NBP." }],
+        isError: true
+      };
+    }
+  }
+);
+
 /**
  * 4. SERVER EXECUTION
  */
