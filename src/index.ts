@@ -3,7 +3,6 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { getLatestPrice, getAnalyticsReport } from "./services/csvService.js";
 import { getCurrencyRates } from "./services/currencyService.js";
-import { saveReport } from "./services/reportService.js";
 
 /**
  * Fruit Agent MCP Server
@@ -12,7 +11,7 @@ import { saveReport } from "./services/reportService.js";
 
 const server = new McpServer({
   name: "fruit-agent-mcp",
-  version: "1.0.0",
+  version: "1.1.0",
 });
 
 // 2. REGISTER RESOURCES
@@ -114,23 +113,12 @@ server.registerTool(
       };
     }
 
-    try {
-      const filePath = saveReport(csvContent);
-      return {
-        content: [{
-          type: "text",
-          text: `Analysis complete.\n\nReport Content:\n${csvContent}\n\nReport saved to: ${filePath}`
-        }]
-      };
-    } catch (error) {
-      return {
-        content: [{
-          type: "text",
-          text: `Analysis generated but failed to save file. Content:\n${csvContent}`
-        }],
-        isError: true
-      };
-    }
+    return {
+      content: [{
+        type: "text",
+        text: `Analysis complete.\n\nReport Content:\n${csvContent}`
+      }]
+    };
   }
 );
 
